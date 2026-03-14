@@ -5,11 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 
-#ifdef COMPILE_SIMD_AVX2
+#pragma once
 
 #include <immintrin.h>
-
-#include <faiss/impl/pq_code_distance/pq_code_distance-inl.h>
+#include <cstdint>
 
 // https://gcc.gnu.org/bugzilla/show_bug.cgi?id=78782
 #if defined(__GNUC__) && __GNUC__ < 9
@@ -160,13 +159,11 @@ inline void distance_four_codes_avx2_pqdecoder8_m8(
 namespace faiss {
 namespace pq_code_distance {
 
-// NOLINTNEXTLINE(facebook-hte-MisplacedTemplateSpecialization)
-template <>
-float pq_code_distance_single_impl<SIMDLevel::AVX2>(
+float pq_code_distance_single_impl(
         size_t M,
-        size_t nbits,
         const float* sim_table,
         const uint8_t* code) {
+    size_t nbits = 8;
     if (M == 4) {
         return distance_single_code_avx2_pqdecoder8_m4(sim_table, code);
     }
@@ -223,9 +220,8 @@ float pq_code_distance_single_impl<SIMDLevel::AVX2>(
 
     // Process leftovers.
     if (m < M) {
-        PQDecoder8 decoder(code + m, nbits);
         for (; m < M; m++) {
-            result += tab[decoder.decode()];
+            result += tab[code[m]];
             tab += ksub;
         }
     }
@@ -235,10 +231,8 @@ float pq_code_distance_single_impl<SIMDLevel::AVX2>(
 
 // Combines 4 operations of pq_code_distance_single_impl().
 // NOLINTNEXTLINE(facebook-hte-MisplacedTemplateSpecialization)
-template <>
-void pq_code_distance_four_impl<SIMDLevel::AVX2>(
+void pq_code_distance_four_impl(
         size_t M,
-        size_t nbits,
         const float* sim_table,
         const uint8_t* __restrict code0,
         const uint8_t* __restrict code1,
@@ -248,6 +242,7 @@ void pq_code_distance_four_impl<SIMDLevel::AVX2>(
         float& result1,
         float& result2,
         float& result3) {
+    size_t nbits = 8;
     if (M == 4) {
         distance_four_codes_avx2_pqdecoder8_m4(
                 sim_table,
@@ -341,15 +336,11 @@ void pq_code_distance_four_impl<SIMDLevel::AVX2>(
 
     // Process leftovers.
     if (m < M) {
-        PQDecoder8 decoder0(code0 + m, nbits);
-        PQDecoder8 decoder1(code1 + m, nbits);
-        PQDecoder8 decoder2(code2 + m, nbits);
-        PQDecoder8 decoder3(code3 + m, nbits);
         for (; m < M; m++) {
-            result0 += tab[decoder0.decode()];
-            result1 += tab[decoder1.decode()];
-            result2 += tab[decoder2.decode()];
-            result3 += tab[decoder3.decode()];
+            result0 += tab[code0[m]];
+            result1 += tab[code1[m]];
+            result2 += tab[code2[m]];
+            result3 += tab[code3[m]];
             tab += ksub;
         }
     }
@@ -357,5 +348,3 @@ void pq_code_distance_four_impl<SIMDLevel::AVX2>(
 
 } // namespace pq_code_distance
 } // namespace faiss
-
-#endif // COMPILE_SIMD_AVX2
